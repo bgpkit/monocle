@@ -450,24 +450,29 @@ impl<'a> Pfx2asRepository<'a> {
             });
         }
 
-        // Parse query prefix to get its start address
-        let (query_start, _query_end, _query_len) = parse_prefix_to_range(prefix)?;
+        // A prefix is a longest-match candidate only when it covers the whole
+        // query prefix: its range contains the query range and it is not more
+        // specific than the query. Matching on the query's start address alone
+        // lets a more-specific entry that happens to share that address win, so
+        // `2000::/3` would answer `2000::/6`.
+        let (query_start, query_end, query_len) = parse_prefix_to_range(prefix)?;
 
-        // Find all covering prefixes and pick the longest one
-        // A prefix covers our query if: prefix_start <= query_start AND prefix_end >= query_start
         let mut stmt = self.conn.prepare(
             "SELECT prefix_str, origin_asn, prefix_length FROM pfx2as
-             WHERE prefix_start <= ?1 AND prefix_end >= ?1
+             WHERE prefix_start <= ?1 AND prefix_end >= ?2 AND prefix_length <= ?3
              ORDER BY prefix_length DESC",
         )?;
 
-        let rows = stmt.query_map([query_start.as_slice()], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, u32>(1)?,
-                row.get::<_, u8>(2)?,
-            ))
-        })?;
+        let rows = stmt.query_map(
+            params![query_start.as_slice(), query_end.as_slice(), query_len],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, u32>(1)?,
+                    row.get::<_, u8>(2)?,
+                ))
+            },
+        )?;
 
         let mut best_prefix: Option<String> = None;
         let mut best_length: u8 = 0;
@@ -842,6 +847,80 @@ mod tests {
         let result = repo.lookup_longest("1.2.0.0/16").unwrap();
         assert_eq!(result.prefix, "1.0.0.0/8");
         assert!(result.origin_asns.contains(&1000));
+    }
+
+    #[test]
+    fn test_lookup_longest_ignores_more_specific_with_same_start() {
+        let conn = create_test_db();
+        let repo = Pfx2asRepository::new(&conn);
+
+        let records = vec![
+            Pfx2asDbRecord {
+                prefix: "1.0.0.0/8".to_string(),
+                origin_asn: 1000,
+                validation: "unknown".to_string(),
+            },
+            Pfx2asDbRecord {
+                prefix: "1.0.0.0/16".to_string(),
+                origin_asn: 1100,
+                validation: "unknown".to_string(),
+            },
+            Pfx2asDbRecord {
+                prefix: "1.0.0.0/24".to_string(),
+                origin_asn: 13335,
+                validation: "unknown".to_string(),
+            },
+        ];
+
+        repo.store(&records, "test").unwrap();
+
+        // All three entries share the network address; a prefix query must be
+        // answered by the most specific entry that still covers the whole query.
+        let result = repo.lookup_longest("1.0.0.0/8").unwrap();
+        assert_eq!(result.prefix, "1.0.0.0/8");
+        assert!(result.origin_asns.contains(&1000));
+
+        let result = repo.lookup_longest("1.0.0.0/16").unwrap();
+        assert_eq!(result.prefix, "1.0.0.0/16");
+        assert!(result.origin_asns.contains(&1100));
+
+        let result = repo.lookup_longest("1.0.0.0/24").unwrap();
+        assert_eq!(result.prefix, "1.0.0.0/24");
+        assert!(result.origin_asns.contains(&13335));
+
+        // An address query keeps resolving to the most specific covering entry.
+        let result = repo.lookup_longest("1.0.0.7/32").unwrap();
+        assert_eq!(result.prefix, "1.0.0.0/24");
+        assert!(result.origin_asns.contains(&13335));
+    }
+
+    #[test]
+    fn test_lookup_longest_ipv6_aggregate_with_shared_start() {
+        let conn = create_test_db();
+        let repo = Pfx2asRepository::new(&conn);
+
+        let records = vec![
+            Pfx2asDbRecord {
+                prefix: "2000::/3".to_string(),
+                origin_asn: 24785,
+                validation: "unknown".to_string(),
+            },
+            Pfx2asDbRecord {
+                prefix: "2000::/6".to_string(),
+                origin_asn: 8772,
+                validation: "unknown".to_string(),
+            },
+        ];
+
+        repo.store(&records, "test").unwrap();
+
+        let result = repo.lookup_longest("2000::/3").unwrap();
+        assert_eq!(result.prefix, "2000::/3");
+        assert!(result.origin_asns.contains(&24785));
+
+        let result = repo.lookup_longest("2001:4860::1/128").unwrap();
+        assert_eq!(result.prefix, "2000::/6");
+        assert!(result.origin_asns.contains(&8772));
     }
 
     #[test]

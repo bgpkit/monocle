@@ -22,6 +22,11 @@ All notable changes to this project will be documented in this file.
   let an IPv6 ROA such as `::/0` cover IPv4 routes, and let IPv4 ROAs cover
   `::ffff:a.b.c.d` queries. RFC 6811 compares VRPs only within the route's
   address family.
+* Fixed `Pfx2asRepository::lookup_longest` to consider only entries that cover
+  the whole queried prefix. A more-specific entry sharing the query's network
+  address used to win the longest match, so `monocle pfx2as 11.0.0.0/8` was
+  answered by `11.0.0.0/24` and `monocle pfx2as 2000::/3` by `2000::/6`.
+  Address queries (`/32`, `/128`) are unaffected.
 
 ## v1.6.2 - 2026-11-25
 
