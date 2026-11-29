@@ -1079,4 +1079,118 @@ mod tests {
         assert!(parse_endpoint("no-port").is_err());
         assert!(parse_endpoint("host:notanumber").is_err());
     }
+
+    fn db_with_roas(roas: &[crate::database::RpkiRoaRecord]) -> MonocleDatabase {
+        let db = MonocleDatabase::open_in_memory().unwrap();
+        db.rpki()
+            .store(roas, &[], "Cloudflare", "Cloudflare")
+            .unwrap();
+        db
+    }
+
+    #[test]
+    fn test_validate_more_specific_roa_does_not_cover_aggregate() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "198.51.100.0/24".to_string(),
+            max_length: 24,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }]);
+        let mut lens = RpkiLens::new(&db);
+
+        assert!(lens
+            .get_covering_roas("198.51.100.0/23")
+            .unwrap()
+            .is_empty());
+        assert!(lens
+            .get_roas(&RpkiRoaLookupArgs::new().with_prefix("198.51.100.0/23"))
+            .unwrap()
+            .is_empty());
+
+        let result = lens.validate("198.51.100.0/23", 65001).unwrap();
+        assert_eq!(result.state, RpkiValidationState::NotFound);
+        assert!(result.covering_roas.is_empty());
+    }
+
+    #[test]
+    fn test_validate_more_specific_roa_mismatched_asn_is_not_found() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "198.51.100.0/24".to_string(),
+            max_length: 24,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }]);
+        let lens = RpkiLens::new(&db);
+
+        let result = lens.validate("198.51.100.0/23", 65002).unwrap();
+        assert_eq!(result.state, RpkiValidationState::NotFound);
+        assert!(result.covering_roas.is_empty());
+    }
+
+    #[test]
+    fn test_validate_start_address_match_without_end_containment() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "198.51.100.0/25".to_string(),
+            max_length: 25,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }]);
+        let lens = RpkiLens::new(&db);
+
+        let result = lens.validate("198.51.100.0/24", 65001).unwrap();
+        assert_eq!(result.state, RpkiValidationState::NotFound);
+        assert!(result.covering_roas.is_empty());
+    }
+
+    #[test]
+    fn test_validate_aggregate_roa_authorizes_more_specific() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "198.51.100.0/23".to_string(),
+            max_length: 24,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }]);
+        let lens = RpkiLens::new(&db);
+
+        let result = lens.validate("198.51.100.0/24", 65001).unwrap();
+        assert_eq!(result.state, RpkiValidationState::Valid);
+        assert_eq!(result.covering_roas.len(), 1);
+        assert_eq!(result.covering_roas[0].prefix, "198.51.100.0/23");
+    }
+
+    #[test]
+    fn test_validate_aggregate_roa_length_violation() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "198.51.100.0/23".to_string(),
+            max_length: 23,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }]);
+        let lens = RpkiLens::new(&db);
+
+        let result = lens.validate("198.51.100.0/24", 65001).unwrap();
+        assert_eq!(result.state, RpkiValidationState::Invalid);
+        assert!(result.reason.contains("exceeds max_length"));
+        assert_eq!(result.covering_roas.len(), 1);
+        assert_eq!(result.covering_roas[0].prefix, "198.51.100.0/23");
+    }
+
+    #[test]
+    fn test_validate_ipv6_more_specific_does_not_cover_aggregate() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "2001:db8::/48".to_string(),
+            max_length: 48,
+            origin_asn: 64496,
+            ta: "ripe".to_string(),
+        }]);
+        let lens = RpkiLens::new(&db);
+
+        let aggregate = lens.validate("2001:db8::/47", 64496).unwrap();
+        assert_eq!(aggregate.state, RpkiValidationState::NotFound);
+        assert!(aggregate.covering_roas.is_empty());
+
+        let exact = lens.validate("2001:db8::/48", 64496).unwrap();
+        assert_eq!(exact.state, RpkiValidationState::Valid);
+        assert_eq!(exact.covering_roas.len(), 1);
+    }
 }

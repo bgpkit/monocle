@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased changes
+
+### Bug Fixes
+
+* Fixed `RpkiRepository::get_covering_roas` to require full prefix containment
+  (`prefix_start <= query_start`, `prefix_end >= query_end`, and
+  `prefix_length <= query_prefix_length`) instead of matching only the query
+  prefix's start address. `RpkiLens::validate` no longer treats a more-specific
+  ROA as covering an aggregate prefix, and cached `monocle rpki roas <prefix>`
+  / `get_covering_roas` lookups no longer return more-specific ROAs inside the
+  queried prefix, matching `RpkiTrie::lookup_by_prefix`.
+  ([#162](https://github.com/bgpkit/monocle/issues/162))
+
 ## v1.6.2 - 2026-11-25
 
 ### Changed
