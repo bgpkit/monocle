@@ -2,6 +2,32 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased changes
+
+### Bug Fixes
+
+* Fixed `RpkiRepository::get_covering_roas` to require full prefix containment
+  (`prefix_start <= query_start`, `prefix_end >= query_end`, and
+  `prefix_length <= query_prefix_length`) instead of matching only the query
+  prefix's start address. `RpkiLens::validate` no longer treats a more-specific
+  ROA as covering an aggregate prefix, and cached `monocle rpki roas <prefix>`
+  / `get_covering_roas` lookups no longer return more-specific ROAs inside the
+  queried prefix: they now return the RFC 6811 covering set, all ROAs whose
+  prefix contains the queried prefix. Unlike the historical data path, this
+  lookup does not filter on `max_length`, so validation can still report a
+  length violation as `invalid` instead of `not_found`.
+  ([#162](https://github.com/bgpkit/monocle/issues/162))
+* Cross-address-family matches are filtered out of `get_covering_roas`. IPv4
+  prefixes are stored IPv4-mapped in IPv6, so the 16-byte range comparison alone
+  let an IPv6 ROA such as `::/0` cover IPv4 routes, and let IPv4 ROAs cover
+  `::ffff:a.b.c.d` queries. RFC 6811 compares VRPs only within the route's
+  address family.
+* Fixed `Pfx2asRepository::lookup_longest` to consider only entries that cover
+  the whole queried prefix. A more-specific entry sharing the query's network
+  address used to win the longest match, so `monocle pfx2as 11.0.0.0/8` was
+  answered by `11.0.0.0/24` and `monocle pfx2as 2000::/3` by `2000::/6`.
+  Address queries (`/32`, `/128`) are unaffected.
+
 ## v1.6.2 - 2026-11-25
 
 ### Changed
