@@ -389,7 +389,7 @@ impl<'a> RpkiRepository<'a> {
             )?;
 
             for roa in roas {
-                if let Ok((start, end, prefix_len)) = parse_prefix_to_range(&roa.prefix) {
+                if let Ok((start, end, prefix_len, _)) = parse_prefix_to_range(&roa.prefix) {
                     roa_stmt.execute(params![
                         start.as_slice(),
                         end.as_slice(),
@@ -497,28 +497,35 @@ impl<'a> RpkiRepository<'a> {
 
     /// Get ROAs that cover a given prefix.
     ///
-    /// A ROA covers the query prefix iff its prefix contains the entire query
-    /// prefix (`prefix_start <= query_start`, `prefix_end >= query_end`, and
-    /// `prefix_length <= query_prefix_length`). `max_length` is not filtered
-    /// here so callers performing RFC 6811 validation can distinguish `Invalid`
-    /// (length violation) from `NotFound`.
+    /// A ROA covers the query prefix when it is in the same address family and
+    /// its prefix contains the entire query prefix: `prefix_start <= query_start`,
+    /// `prefix_end >= query_end`, and `prefix_length <= query_prefix_length`.
+    /// Address family is checked separately because IPv4 prefixes are stored
+    /// IPv4-mapped in IPv6 (see the module docs), so the 16-byte range test alone
+    /// would let an IPv6 ROA cover an IPv4 query and the reverse. `max_length` is
+    /// not filtered here, so callers performing RFC 6811 validation can still
+    /// distinguish `Invalid` (length violation) from `NotFound`.
     pub fn get_covering_roas(&self, prefix: &str) -> Result<Vec<RpkiRoaRecord>> {
         if !self.tables_exist() {
             return Ok(Vec::new());
         }
 
-        let (start_bytes, end_bytes, query_prefix_len) = parse_prefix_to_range(prefix)?;
+        let (start_bytes, end_bytes, query_prefix_len, query_is_ipv6) =
+            parse_prefix_to_range(prefix)?;
 
+        // `prefix_str` keeps the address as written, so a colon marks an IPv6 ROA.
         let mut stmt = self.conn.prepare(
             "SELECT prefix_str, max_length, origin_asn, ta FROM rpki_roa
-             WHERE prefix_start <= ?1 AND prefix_end >= ?2 AND prefix_length <= ?3",
+             WHERE prefix_start <= ?1 AND prefix_end >= ?2 AND prefix_length <= ?3
+               AND (instr(prefix_str, ':') > 0) = ?4",
         )?;
 
         let rows = stmt.query_map(
             params![
                 start_bytes.as_slice(),
                 end_bytes.as_slice(),
-                query_prefix_len
+                query_prefix_len,
+                query_is_ipv6
             ],
             |row| {
                 Ok(RpkiRoaRecord {
@@ -975,8 +982,8 @@ fn ip_to_bytes(ip: IpAddr) -> [u8; 16] {
     }
 }
 
-/// Parse a prefix string and return (start_bytes, end_bytes, prefix_length)
-fn parse_prefix_to_range(prefix: &str) -> Result<([u8; 16], [u8; 16], u8)> {
+/// Parse a prefix string and return (start_bytes, end_bytes, prefix_length, is_ipv6)
+fn parse_prefix_to_range(prefix: &str) -> Result<([u8; 16], [u8; 16], u8, bool)> {
     let net: ipnet::IpNet = prefix
         .parse()
         .map_err(|e| anyhow!("Invalid prefix '{}': {}", prefix, e))?;
@@ -984,8 +991,9 @@ fn parse_prefix_to_range(prefix: &str) -> Result<([u8; 16], [u8; 16], u8)> {
     let start = ip_to_bytes(net.network());
     let end = ip_to_bytes(net.broadcast());
     let prefix_len = net.prefix_len();
+    let is_ipv6 = matches!(net, ipnet::IpNet::V6(_));
 
-    Ok((start, end, prefix_len))
+    Ok((start, end, prefix_len, is_ipv6))
 }
 
 /// Parse prefix length from a prefix string
@@ -1496,5 +1504,97 @@ mod tests {
         let (state, covering) = repo.validate("2001:db8::/48", 64496).unwrap();
         assert_eq!(state, RpkiValidationState::Valid);
         assert_eq!(covering.len(), 1);
+    }
+
+    #[test]
+    fn test_covering_roas_upper_half_covered_by_aggregate() {
+        let conn = create_test_db();
+        let repo = RpkiRepository::new(&conn);
+
+        let roas = vec![RpkiRoaRecord {
+            prefix: "198.51.100.0/23".to_string(),
+            max_length: 24,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }];
+        repo.store(&roas, &[], "Cloudflare", "Cloudflare").unwrap();
+
+        let covering = repo.get_covering_roas("198.51.101.0/24").unwrap();
+        assert_eq!(covering.len(), 1);
+        assert_eq!(covering[0].prefix, "198.51.100.0/23");
+
+        let (state, _) = repo.validate("198.51.101.0/24", 65001).unwrap();
+        assert_eq!(state, RpkiValidationState::Valid);
+    }
+
+    #[test]
+    fn test_covering_roas_upper_half_roa_does_not_cover_aggregate() {
+        let conn = create_test_db();
+        let repo = RpkiRepository::new(&conn);
+
+        let roas = vec![RpkiRoaRecord {
+            prefix: "198.51.101.0/24".to_string(),
+            max_length: 24,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }];
+        repo.store(&roas, &[], "Cloudflare", "Cloudflare").unwrap();
+
+        assert!(repo
+            .get_covering_roas("198.51.100.0/23")
+            .unwrap()
+            .is_empty());
+        let (state, covering) = repo.validate("198.51.100.0/23", 65001).unwrap();
+        assert_eq!(state, RpkiValidationState::NotFound);
+        assert!(covering.is_empty());
+    }
+
+    #[test]
+    fn test_covering_roas_ipv6_root_does_not_cover_ipv4_query() {
+        let conn = create_test_db();
+        let repo = RpkiRepository::new(&conn);
+
+        let roas = vec![RpkiRoaRecord {
+            prefix: "::/0".to_string(),
+            max_length: 0,
+            origin_asn: 0,
+            ta: "arin".to_string(),
+        }];
+        repo.store(&roas, &[], "Cloudflare", "Cloudflare").unwrap();
+
+        assert!(repo.get_covering_roas("203.0.113.0/24").unwrap().is_empty());
+        let (state, covering) = repo.validate("203.0.113.0/24", 65001).unwrap();
+        assert_eq!(state, RpkiValidationState::NotFound);
+        assert!(covering.is_empty());
+
+        // The IPv6 route the ROA was published for still sees it.
+        let (state, _) = repo.validate("::/0", 0).unwrap();
+        assert_eq!(state, RpkiValidationState::Valid);
+    }
+
+    #[test]
+    fn test_covering_roas_ipv4_roa_does_not_cover_mapped_ipv6_query() {
+        let conn = create_test_db();
+        let repo = RpkiRepository::new(&conn);
+
+        let roas = vec![RpkiRoaRecord {
+            prefix: "203.0.113.0/24".to_string(),
+            max_length: 24,
+            origin_asn: 65001,
+            ta: "arin".to_string(),
+        }];
+        repo.store(&roas, &[], "Cloudflare", "Cloudflare").unwrap();
+
+        assert!(repo
+            .get_covering_roas("::ffff:203.0.113.0/120")
+            .unwrap()
+            .is_empty());
+        let (state, covering) = repo.validate("::ffff:203.0.113.0/120", 65001).unwrap();
+        assert_eq!(state, RpkiValidationState::NotFound);
+        assert!(covering.is_empty());
+
+        // The IPv4 route itself is still covered.
+        let (state, _) = repo.validate("203.0.113.0/24", 65001).unwrap();
+        assert_eq!(state, RpkiValidationState::Valid);
     }
 }

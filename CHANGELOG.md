@@ -12,8 +12,16 @@ All notable changes to this project will be documented in this file.
   prefix's start address. `RpkiLens::validate` no longer treats a more-specific
   ROA as covering an aggregate prefix, and cached `monocle rpki roas <prefix>`
   / `get_covering_roas` lookups no longer return more-specific ROAs inside the
-  queried prefix, matching `RpkiTrie::lookup_by_prefix`.
+  queried prefix: they now return the RFC 6811 covering set, all ROAs whose
+  prefix contains the queried prefix. Unlike the historical data path, this
+  lookup does not filter on `max_length`, so validation can still report a
+  length violation as `invalid` instead of `not_found`.
   ([#162](https://github.com/bgpkit/monocle/issues/162))
+* Cross-address-family matches are filtered out of `get_covering_roas`. IPv4
+  prefixes are stored IPv4-mapped in IPv6, so the 16-byte range comparison alone
+  let an IPv6 ROA such as `::/0` cover IPv4 routes, and let IPv4 ROAs cover
+  `::ffff:a.b.c.d` queries. RFC 6811 compares VRPs only within the route's
+  address family.
 
 ## v1.6.2 - 2026-11-25
 

@@ -1193,4 +1193,44 @@ mod tests {
         assert_eq!(exact.state, RpkiValidationState::Valid);
         assert_eq!(exact.covering_roas.len(), 1);
     }
+
+    #[test]
+    fn test_validate_complementary_sub_roas_do_not_cover_aggregate() {
+        let db = db_with_roas(&[
+            crate::database::RpkiRoaRecord {
+                prefix: "198.51.100.0/24".to_string(),
+                max_length: 24,
+                origin_asn: 65001,
+                ta: "arin".to_string(),
+            },
+            crate::database::RpkiRoaRecord {
+                prefix: "198.51.101.0/24".to_string(),
+                max_length: 24,
+                origin_asn: 65001,
+                ta: "arin".to_string(),
+            },
+        ]);
+        let lens = RpkiLens::new(&db);
+
+        // VRPs are evaluated individually, not coalesced: two halves do not
+        // authorize the aggregate.
+        let result = lens.validate("198.51.100.0/23", 65001).unwrap();
+        assert_eq!(result.state, RpkiValidationState::NotFound);
+        assert!(result.covering_roas.is_empty());
+    }
+
+    #[test]
+    fn test_validate_ipv6_root_roa_does_not_cover_ipv4() {
+        let db = db_with_roas(&[crate::database::RpkiRoaRecord {
+            prefix: "::/0".to_string(),
+            max_length: 0,
+            origin_asn: 0,
+            ta: "arin".to_string(),
+        }]);
+        let lens = RpkiLens::new(&db);
+
+        let result = lens.validate("203.0.113.0/24", 65001).unwrap();
+        assert_eq!(result.state, RpkiValidationState::NotFound);
+        assert!(result.covering_roas.is_empty());
+    }
 }
