@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased changes
+## v1.6.3 - 2026-12-15
 
 ### Bug Fixes
 
@@ -27,6 +27,12 @@ All notable changes to this project will be documented in this file.
   address used to win the longest match, so `monocle pfx2as 11.0.0.0/8` was
   answered by `11.0.0.0/24` and `monocle pfx2as 2000::/3` by `2000::/6`.
   Address queries (`/32`, `/128`) are unaffected.
+
+### Dependencies
+
+* Updated `bgpkit-parser` from 0.25.0 to 0.25.2. This brings the 0.25.1 and
+  0.25.2 decoder and encoder fixes, including ADD-PATH element export, BMP
+  long AS_PATH conversion, and malformed NLRI and End-of-RIB handling.
 
 ## v1.6.2 - 2026-11-25
 

@@ -260,9 +260,9 @@ dependencies = [
 
 [[package]]
 name = "bgpkit-parser"
-version = "0.25.0"
+version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53e3030a6ddd6183832ab0c4ac2114f41af2004899ec44a416be3314c77b9a92"
+checksum = "c1be1000d9dd9e01c82c1a0b0d9385329c939bad3b0baf5d99d86399b72d54d4"
 dependencies = [
  "bitflags",
  "bytes",
@@ -1619,7 +1619,7 @@ dependencies = [
 
 [[package]]
 name = "monocle"
-version = "1.6.2"
+version = "1.6.3"
 dependencies = [
  "anyhow",
  "axum",
