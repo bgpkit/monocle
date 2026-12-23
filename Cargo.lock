@@ -222,9 +222,9 @@ dependencies = [
 
 [[package]]
 name = "bgpkit-broker"
-version = "0.14.2"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f6b37d8e727c1a9616574622a80bd3149e914a828ed3d5cef3059abd6dc7dc6"
+checksum = "924324b86d799f2c493bd95a66cd62420c08b31fcb4dd484fb297ebb4e2d5aa0"
 dependencies = [
  "chrono",
  "dotenvy",
@@ -240,16 +240,17 @@ dependencies = [
 
 [[package]]
 name = "bgpkit-commons"
-version = "0.12.0"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3e3ca76d4eb2d6ff56724d4dd6e4198ed2b559cf7a8fc37e1e212d731c606913"
+checksum = "7ea597da02b854207a680e6e0abe9026b5b322308e5baf687aedb61637299d6e"
 dependencies = [
  "bcder",
  "chrono",
  "ipnet",
  "ipnet-trie",
- "oneio 0.24.2",
+ "oneio 0.27.1",
  "regex",
+ "rpsl-rs",
  "serde",
  "serde_json",
  "tar",
@@ -493,7 +494,7 @@ dependencies = [
  "serde_core",
  "serde_json",
  "toml",
- "winnow",
+ "winnow 1.0.4",
  "yaml-rust2",
 ]
 
@@ -897,19 +898,6 @@ name = "futures-io"
 version = "0.3.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4577ecaa3c4f96589d473f679a71b596316f6641bc350038b962a5daf0085d7a"
-
-[[package]]
-name = "futures-lite"
-version = "2.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad"
-dependencies = [
- "fastrand",
- "futures-core",
- "futures-io",
- "parking",
- "pin-project-lite",
-]
 
 [[package]]
 name = "futures-macro"
@@ -1640,7 +1628,7 @@ dependencies = [
  "ipnet",
  "itertools 0.14.0",
  "libc",
- "oneio 0.24.2",
+ "oneio 0.28.1",
  "rayon",
  "regex",
  "reqwest 0.12.28",
@@ -1713,9 +1701,9 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "oneio"
-version = "0.24.2"
+version = "0.27.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34fd427fd9962a9bf2d99da1b6cbc71ae72aec49c90723a4944128462d021ac2"
+checksum = "f033e14603d1a36f8c9ec2ab93423296bec0fb1562e87eadd9fdd703d1992caa"
 dependencies = [
  "bzip2",
  "dotenvy",
@@ -1724,10 +1712,9 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
- "suppaftp 7.1.0",
+ "suppaftp",
  "thiserror",
  "xz2",
- "zstd",
 ]
 
 [[package]]
@@ -1741,7 +1728,9 @@ dependencies = [
  "flate2",
  "reqwest 0.12.28",
  "rustls",
- "suppaftp 12.2.1",
+ "serde",
+ "serde_json",
+ "suppaftp",
  "thiserror",
  "zstd",
 ]
@@ -1772,12 +1761,6 @@ dependencies = [
  "fnv",
  "unicode-width",
 ]
-
-[[package]]
-name = "parking"
-version = "2.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
 
 [[package]]
 name = "parking_lot"
@@ -2249,6 +2232,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rpsl-rs"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "188ec1aedf7e0788ebe15a68791c2ceaf3ce0794851ecdfd5bab3f36ee0fd328"
+dependencies = [
+ "thiserror",
+ "winnow 0.7.15",
+]
+
+[[package]]
 name = "rusqlite"
 version = "0.37.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2654,20 +2647,6 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "suppaftp"
-version = "7.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69a15b325bbe0a1f85de3dbf988a3a14e9cd321537dffcbf6641381dd6d7586f"
-dependencies = [
- "chrono",
- "futures-lite",
- "lazy-regex",
- "log",
- "rustls",
- "thiserror",
-]
-
-[[package]]
-name = "suppaftp"
 version = "12.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b58fcf921745cca6f0127c9f822069947da8c6dbeff52e9004750bcc448171f"
@@ -2930,7 +2909,7 @@ dependencies = [
  "serde_spanned",
  "toml_datetime",
  "toml_parser",
- "winnow",
+ "winnow 1.0.4",
 ]
 
 [[package]]
@@ -2951,7 +2930,7 @@ dependencies = [
  "indexmap",
  "toml_datetime",
  "toml_parser",
- "winnow",
+ "winnow 1.0.4",
 ]
 
 [[package]]
@@ -2960,7 +2939,7 @@ version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d38ac1cf9b95face32296c0a3ede1fdc270627c9d9c02a7274dd6d960dc4d56"
 dependencies = [
- "winnow",
+ "winnow 1.0.4",
 ]
 
 [[package]]
@@ -3498,6 +3477,15 @@ name = "windows_x86_64_msvc"
 version = "0.52.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
+
+[[package]]
+name = "winnow"
+version = "0.7.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "winnow"

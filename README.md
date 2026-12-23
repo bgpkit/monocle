@@ -108,13 +108,13 @@ Monocle can also be used as a library in your Rust projects. Add it to your `Car
 ```toml
 [dependencies]
 # Default: full CLI binary with all features
-monocle = "1.1"
+monocle = "1.6"
 
 # Library only - all lenses and database operations
-monocle = { version = "1.1", default-features = false, features = ["lib"] }
+monocle = { version = "1.6", default-features = false, features = ["lib"] }
 
 # Library + HTTP server
-monocle = { version = "1.1", default-features = false, features = ["server"] }
+monocle = { version = "1.6", default-features = false, features = ["server"] }
 ```
 
 ### Feature Tiers
@@ -302,7 +302,7 @@ Usage: monocle parse [OPTIONS] <FILE>
 
 Arguments:
   <FILE>
-          File path to an MRT file, local or remote
+          File path to an MRT file or Cisco `sh ip bgp` text dump, local or remote. Format is auto-detected: binary MRT vs plaintext BGP table dump
 
 Options:
       --pretty
@@ -314,16 +314,26 @@ Options:
   -M, --mrt-path <MRT_PATH>
           MRT output file path
 
+      --format <FORMAT>
+          Output format: table, markdown, json, json-pretty, json-line, psv (default varies by command)
+
+      --mrt-type <TYPE>
+          MRT output subtype: `rib` for TABLE_DUMP_V2 RIB entries, `updates` for BGP4MP messages. Default: auto-inferred (`rib` for text dumps, `updates` for MRT files)
+
+          Possible values:
+          - rib:     TABLE_DUMP_V2 RIB entries (peer-index-table + per-prefix RIB)
+          - updates: BGP4MP individual update messages
+
   -f, --fields <FIELDS>
           Comma-separated list of fields to output. Available fields: type, timestamp, peer_ip, peer_asn, prefix, path_id, as_path, origin_asns, origin, next_hop, local_pref, med, communities, atomic, aggr_asn, aggr_ip, only-to-customer, collector
           
           [default: fields as listed, except path_id, origin_asns, only-to-customer, collector; JSON: all fields but collector]
 
-      --format <FORMAT>
-          Output format: table, markdown, json, json-pretty, json-line, psv (default varies by command)
-
       --json
           Output as JSON objects (shortcut for --format json-pretty)
+
+      --no-update
+          Disable automatic database updates (use existing cached data only)
 
       --order-by <ORDER_BY>
           Order output by field (enables buffering)
@@ -335,9 +345,6 @@ Options:
           - peer_asn:  Order by peer AS number
           - as_path:   Order by AS path (string comparison)
           - next_hop:  Order by next hop IP address
-
-      --no-update
-          Disable automatic database updates (use existing cached data only)
 
       --order <ORDER>
           Order direction (asc or desc, default: asc)
@@ -384,7 +391,7 @@ Options:
   -C, --community <COMMUNITIES>
           Filter by BGP community value(s), comma-separated (`A:B` or `A:B:C`). Each part can be a number or `*` wildcard (e.g., `*:100`, `13335:*`, `57866:104:31`). Prefix with ! to exclude
           
-          [aliases: --communities]
+          [alias: --communities]
 
   -m, --elem-type <ELEM_TYPE>
           Filter by elem type: announce (a) or withdraw (w)
@@ -395,15 +402,57 @@ Options:
 
   -t, --start-ts <START_TS>
           Filter by start unix timestamp inclusive
+          
+          [alias: --ts-start]
 
   -T, --end-ts <END_TS>
           Filter by end unix timestamp inclusive
+          
+          [alias: --ts-end]
 
   -d, --duration <DURATION>
           Duration from the start-ts or end-ts, e.g. 1h
 
   -a, --as-path <AS_PATH>
           Filter by AS path regex string
+
+      --filter <KEY=VALUE>
+          Apply a bgpkit-parser filter expression (`key=value` or `key!=value`). May be specified multiple times. Time filter keys are rejected; use `--start-ts`, `--end-ts`, and `--duration` instead
+
+      --only-to-customer <ONLY_TO_CUSTOMER>
+          Filter by only-to-customer ASN (RFC 9234). Use `*`/`!*` for presence. Maps to the bgpkit-parser filter key `otc` internally
+          
+          [alias: --otc]
+
+      --next-hop <NEXT_HOP>
+          Filter by next-hop IP address. Use `*`/`!*` for presence
+
+      --origin <ORIGIN>
+          Filter by ORIGIN attribute: igp, egp, or incomplete. Use `*`/`!*` for presence
+
+      --local-pref <LOCAL_PREF>
+          Filter by LOCAL_PREF value. Use `*`/`!*` for presence
+          
+          [alias: --lp]
+
+      --med <MED>
+          Filter by MED value. Use `*`/`!*` for presence
+
+      --atomic-aggregate <ATOMIC_AGGREGATE>
+          Filter by atomic-aggregate flag: true or false
+          
+          [possible values: true, false]
+
+      --aggr-asn <AGGR_ASN>
+          Filter by aggregator ASN. Use `*`/`!*` for presence
+
+      --aggr-ip <AGGR_IP>
+          Filter by aggregator IP address. Use `*`/`!*` for presence
+
+      --peer-bgp-id <PEER_BGP_ID>
+          Filter by peer BGP identifier (router ID). Use `*`/`!*` for presence
+          
+          [alias: --peer-router-id]
 
   -h, --help
           Print help (see a summary with '-h')
@@ -720,7 +769,7 @@ Options:
   -C, --community <COMMUNITIES>
           Filter by BGP community value(s), comma-separated (`A:B` or `A:B:C`). Each part can be a number or `*` wildcard (e.g., `*:100`, `13335:*`, `57866:104:31`). Prefix with ! to exclude
           
-          [aliases: --communities]
+          [alias: --communities]
 
   -m, --elem-type <ELEM_TYPE>
           Filter by elem type: announce (a) or withdraw (w)
@@ -731,15 +780,57 @@ Options:
 
   -t, --start-ts <START_TS>
           Filter by start unix timestamp inclusive
+          
+          [alias: --ts-start]
 
   -T, --end-ts <END_TS>
           Filter by end unix timestamp inclusive
+          
+          [alias: --ts-end]
 
   -d, --duration <DURATION>
           Duration from the start-ts or end-ts, e.g. 1h
 
   -a, --as-path <AS_PATH>
           Filter by AS path regex string
+
+      --filter <KEY=VALUE>
+          Apply a bgpkit-parser filter expression (`key=value` or `key!=value`). May be specified multiple times. Time filter keys are rejected; use `--start-ts`, `--end-ts`, and `--duration` instead
+
+      --only-to-customer <ONLY_TO_CUSTOMER>
+          Filter by only-to-customer ASN (RFC 9234). Use `*`/`!*` for presence. Maps to the bgpkit-parser filter key `otc` internally
+          
+          [alias: --otc]
+
+      --next-hop <NEXT_HOP>
+          Filter by next-hop IP address. Use `*`/`!*` for presence
+
+      --origin <ORIGIN>
+          Filter by ORIGIN attribute: igp, egp, or incomplete. Use `*`/`!*` for presence
+
+      --local-pref <LOCAL_PREF>
+          Filter by LOCAL_PREF value. Use `*`/`!*` for presence
+          
+          [alias: --lp]
+
+      --med <MED>
+          Filter by MED value. Use `*`/`!*` for presence
+
+      --atomic-aggregate <ATOMIC_AGGREGATE>
+          Filter by atomic-aggregate flag: true or false
+          
+          [possible values: true, false]
+
+      --aggr-asn <AGGR_ASN>
+          Filter by aggregator ASN. Use `*`/`!*` for presence
+
+      --aggr-ip <AGGR_IP>
+          Filter by aggregator IP address. Use `*`/`!*` for presence
+
+      --peer-bgp-id <PEER_BGP_ID>
+          Filter by peer BGP identifier (router ID). Use `*`/`!*` for presence
+          
+          [alias: --peer-router-id]
 
   -c, --collector <COLLECTOR>
           Filter by collector, e.g., rrc00 or route-views2
@@ -756,6 +847,15 @@ Options:
           - rib-updates: BGP RIB dump and BGP updates
           
           [default: updates]
+
+      --concurrency <CONCURRENCY>
+          Search concurrency (0 = auto/rayon default; overrides config)
+
+      --remote-url <URL>
+          Remote Monocle server URL (e.g., http://localhost:8080/api/v1/search/stream). When set, search runs against the remote server instead of locally
+
+      --remote-token <TOKEN>
+          Bearer token for remote server auth
 
   -h, --help
           Print help (see a summary with '-h')

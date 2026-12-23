@@ -29,7 +29,7 @@ pub const DEFAULT_RPKI_CACHE_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 6
 
 /// RPKI validation state
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum RpkiValidationState {
     /// A valid ROA covers this prefix-ASN pair
     Valid,
@@ -44,7 +44,7 @@ impl std::fmt::Display for RpkiValidationState {
         match self {
             RpkiValidationState::Valid => write!(f, "valid"),
             RpkiValidationState::Invalid => write!(f, "invalid"),
-            RpkiValidationState::NotFound => write!(f, "not-found"),
+            RpkiValidationState::NotFound => write!(f, "not_found"),
         }
     }
 }
@@ -1310,7 +1310,7 @@ mod tests {
 
         // Not found
         let result = repo.validate_detailed("2.0.0.0/24", 13335).unwrap();
-        assert_eq!(result.state, "not-found");
+        assert_eq!(result.state, "not_found");
     }
 
     #[test]
@@ -1410,7 +1410,7 @@ mod tests {
         assert!(covering.is_empty());
 
         let detailed = repo.validate_detailed("198.51.100.0/23", 65002).unwrap();
-        assert_eq!(detailed.state, "not-found");
+        assert_eq!(detailed.state, "not_found");
     }
 
     #[test]

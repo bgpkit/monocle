@@ -7,7 +7,7 @@
 //! connection — when the SSE response is dropped, the cancellation flag is
 //! set and the worker stops.
 //!
-//! See `SSE_SERVICE_OVERHAUL_DESIGN.md` Section 6 for the algorithm.
+//! See `docs/sse-service-overhaul.md` Section 6 for the algorithm.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
