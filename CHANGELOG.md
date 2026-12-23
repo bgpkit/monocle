@@ -2,6 +2,37 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased changes
+
+### Breaking Changes
+
+* Unified the RPKI validation state spelling to `not_found` on every surface.
+  `monocle rpki validate --json` and `POST /api/v1/rpki/roa/validate` reported
+  `notfound`, and `monocle inspect --json` reported `not-found`; both now
+  return `not_found`, matching the CLI table and `monocle pfx2as --json`. The
+  two duplicated `RpkiValidationState` enums in the database and lens layers
+  are now one type, so the `Display` and serde spellings cannot drift apart
+  again. ([#164](https://github.com/bgpkit/monocle/issues/164))
+
+### Dependencies
+
+* Updated `oneio` from 0.24.2 to 0.28.1. Local files are now read through a
+  buffered reader instead of one read syscall per MRT record, a resumable HTTP
+  body shorter than its declared length resumes or fails with `UnexpectedEof`
+  instead of ending silently, and `OneIoError::Network` exposes the wrapped
+  error as its source.
+* Updated `bgpkit-commons` from 0.12.0 to 0.14.2. ASN information fills ASNs
+  missing from RIPE NCC `asn.txt` with RIR delegated-stats allocation records,
+  and RPKI validation applies the ROA validity window before the coverage test.
+* Updated `bgpkit-broker` from 0.14.2 to 0.15.0.
+
+### Maintenance
+
+* Regenerated the `monocle parse --help` and `monocle search --help` transcripts
+  in the README from the built binary; both were missing flags added in 1.5.0.
+  Updated the library dependency examples to version 1.6 and moved the two
+  implemented SSE design documents from the repository root to `docs/`.
+
 ## v1.6.3 - 2026-12-15
 
 ### Bug Fixes
