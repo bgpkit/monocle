@@ -83,27 +83,11 @@ pub enum RpkiViewsCollectorOption {
 /// available for backwards compatibility.
 pub type HistoricalRpkiCollectorOption = RpkiViewsCollectorOption;
 
-/// Validation state for RPKI route origin validation
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum RpkiValidationState {
-    /// ROA exists with matching ASN and valid prefix length
-    Valid,
-    /// ROA exists but ASN doesn't match or prefix length exceeds max_length
-    Invalid,
-    /// No covering ROA exists for the prefix
-    NotFound,
-}
-
-impl std::fmt::Display for RpkiValidationState {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            RpkiValidationState::Valid => write!(f, "valid"),
-            RpkiValidationState::Invalid => write!(f, "invalid"),
-            RpkiValidationState::NotFound => write!(f, "not_found"),
-        }
-    }
-}
+/// Validation state for RPKI route origin validation.
+///
+/// Re-exported from the database layer so the CLI, lenses and server share
+/// one type and one wire spelling.
+pub use crate::database::RpkiValidationState;
 
 /// Detailed validation result
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1048,6 +1032,27 @@ mod tests {
         assert_eq!(RpkiValidationState::Valid.to_string(), "valid");
         assert_eq!(RpkiValidationState::Invalid.to_string(), "invalid");
         assert_eq!(RpkiValidationState::NotFound.to_string(), "not_found");
+    }
+
+    #[test]
+    fn test_validation_state_spelling_is_consistent_across_surfaces() {
+        // The lens re-export and the database enum are the same type.
+        let state: crate::database::RpkiValidationState = RpkiValidationState::NotFound;
+
+        // CLI table, pfx2as annotation and inspect validation_state use Display.
+        assert_eq!(state.to_string(), "not_found");
+        // rpki validate --json and the REST validate body serialize the enum.
+        assert_eq!(serde_json::to_string(&state).unwrap(), "\"not_found\"");
+
+        let result = RpkiValidationResult {
+            prefix: "203.0.113.0/24".to_string(),
+            asn: 65001,
+            state,
+            reason: "No covering ROA found".to_string(),
+            covering_roas: Vec::new(),
+        };
+        let json = serde_json::to_value(&result).unwrap();
+        assert_eq!(json["state"], "not_found");
     }
 
     #[test]
