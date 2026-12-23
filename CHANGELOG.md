@@ -21,9 +21,11 @@ All notable changes to this project will be documented in this file.
   body shorter than its declared length resumes or fails with `UnexpectedEof`
   instead of ending silently, and `OneIoError::Network` exposes the wrapped
   error as its source.
-* Updated `bgpkit-commons` from 0.12.0 to 0.14.2. ASN information fills ASNs
-  missing from RIPE NCC `asn.txt` with RIR delegated-stats allocation records,
-  and RPKI validation applies the ROA validity window before the coverage test.
+* Updated `bgpkit-commons` from 0.12.0 to 0.14.2, which monocle uses for RPKI
+  trie loading (current and historical) and the country list. The release adds
+  RIR delegated-stats ASN coverage and applies the ROA validity window in the
+  commons RPKI validation path; monocle's own asinfo cache and RPKI validation
+  do not call those helpers, so its CLI output is unchanged.
 * Updated `bgpkit-broker` from 0.14.2 to 0.15.0.
 
 ### Maintenance
