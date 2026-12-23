@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased changes
+## v1.6.4 - 2026-12-23
 
 ### Breaking Changes
 

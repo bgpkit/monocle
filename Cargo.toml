@@ -1,6 +1,6 @@
 [package]
 name = "monocle"
-version = "1.6.3"
+version = "1.6.4"
 authors = ["Mingwei Zhang <mingwei@bgpkit.com>"]
 edition = "2021"
 readme = "README.md"
